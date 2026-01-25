@@ -44,7 +44,7 @@
     }
   },
   "imports": {
-    "@askua/core": "jsr:@askua/core@2.0.0",
+    "@askua/core": "jsr:@askua/core@2.0.1",
     "@std/assert": "jsr:@std/assert@1"
   }
 }
