@@ -1,3 +1,25 @@
+/**
+ * @example
+ * ```ts
+ * import { Book, Record, Entry } from "@askua/busybox/bookkeep";
+ *
+ * const book = new Book([
+ *   Record(
+ *     new Date("2026-01-01"),
+ *     [{ title: "A", amount: 1000 }],
+ *     [{ title: "B", amount: 1000 }],
+ *   ).unwrap(),
+ *   Record(
+ *     new Date("2026-01-02"),
+ *     [{ title: "C", amount: 200 }],
+ *     [{ title: "B", amount: 200 }],
+ *   ).unwrap(),
+ * ]);
+ *
+ * const summary = book.summary().unwrap();
+ * console.debug(summary);
+ * ```
+ */
 import { err, isErr, ok, type ResultInstance } from "@askua/core/result";
 import type { NonEmptyArray } from "@askua/core/utility";
 
