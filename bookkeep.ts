@@ -1,4 +1,5 @@
 import { err, isErr, ok, type ResultInstance } from "@askua/core/result";
+import type { NonEmptyArray } from "@askua/core/utility";
 
 export type Title = string | symbol;
 
@@ -8,9 +9,6 @@ export interface Entry {
   readonly title: Title;
   readonly amount: Amount;
 }
-
-// [T, ...T[]]
-type NonEmptyArray<T> = [T, ...T[]];
 
 export interface Record {
   readonly date: Date;
