@@ -1,0 +1,50 @@
+{
+  "name": "@askua/busybox",
+  "description": "My BusyBox",
+  "version": "0.1.0",
+  "exports": {
+    ".": "./mod.ts",
+    "./bookkeep": "./bookkeep.ts"
+  },
+  "publish": {
+    "exclude": [
+      ".github",
+      ".gitignore",
+      "*_example.ts",
+      "example/*",
+      "bench/*",
+      "*_bench.ts",
+      "*_test.ts",
+      "docs/*"
+    ]
+  },
+  "tasks": {
+    "version": "jq -r .version < deno.json",
+    "tests:doc": "deno test -q --doc .",
+    "tests": {
+      "command": "deno test -q",
+      "dependencies": ["tests:doc"]
+    },
+    "docs": "deno doc --output=docs --html mod.ts brand.ts option.ts result.ts",
+    "docs:serve": {
+      "command": "deno run -NR=./docs jsr:@std/http/file-server ./docs",
+      "dependencies": ["docs"]
+    },
+    "check:format": "deno fmt --check",
+    "check:lint": "deno lint",
+    "check:version": "test \"$(deno task version)\" = \"$(git tag --points-at)\"",
+    "check": {
+      "command": "deno check . && deno publish --dry-run",
+      "dependencies": [
+        "check:format",
+        "check:lint",
+        "tests",
+        "check:version"
+      ]
+    }
+  },
+  "imports": {
+    "@askua/core": "jsr:@askua/core@2.0.0",
+    "@std/assert": "jsr:@std/assert@1"
+  }
+}
