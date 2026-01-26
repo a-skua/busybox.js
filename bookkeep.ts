@@ -1,9 +1,9 @@
 /**
  * @example
  * ```ts
- * import { Book, Record, Entry } from "@askua/busybox/bookkeep";
+ * import { summarize, Record } from "@askua/busybox/bookkeep";
  *
- * const book = new Book([
+ * const summary = summarize([
  *   Record(
  *     new Date("2026-01-01"),
  *     [{ title: "A", amount: 1000 }],
@@ -16,7 +16,6 @@
  *   ).unwrap(),
  * ]);
  *
- * const summary = book.summary().unwrap();
  * console.debug(summary);
  * ```
  */
@@ -37,7 +36,6 @@ export interface Record {
   readonly left: NonEmptyArray<Entry>;
   readonly right: NonEmptyArray<Entry>;
 }
-
 export function Record(
   date: Date,
   left: NonEmptyArray<Entry>,
@@ -86,35 +84,31 @@ function summarizeRecords(
   return [leftMap, rightMap];
 }
 
-export class Book {
-  constructor(
-    public readonly records: readonly Record[] = [],
-  ) {}
-
-  summary(): ResultInstance<{ left: Entry[]; right: Entry[] }, string[]> {
-    const errors = this.records
-      .map(validateRecord)
-      .filter((r) => isErr(r))
-      .map((e) => e.error);
-    if (errors.length > 0) {
-      return err(errors);
-    }
-
-    const [left, right] = summarizeRecords(this.records);
-
-    return ok({
-      left: Array.from(left, ([title, amount]) => ({ title, amount }))
-        .map(({ title, amount }) => ({
-          title,
-          amount: amount - (right.get(title) ?? 0),
-        }))
-        .filter(({ amount }) => amount > 0),
-      right: Array.from(right, ([title, amount]) => ({ title, amount }))
-        .map(({ title, amount }) => ({
-          title,
-          amount: amount - (left.get(title) ?? 0),
-        }))
-        .filter(({ amount }) => amount > 0),
-    });
+export function summarize(
+  records: readonly Record[],
+): ResultInstance<{ left: Entry[]; right: Entry[] }, string[]> {
+  const errors = records
+    .map(validateRecord)
+    .filter((r) => isErr(r))
+    .map((e) => e.error);
+  if (errors.length > 0) {
+    return err(errors);
   }
+
+  const [left, right] = summarizeRecords(records);
+
+  return ok({
+    left: Array.from(left, ([title, amount]) => ({ title, amount }))
+      .map(({ title, amount }) => ({
+        title,
+        amount: amount - (right.get(title) ?? 0),
+      }))
+      .filter(({ amount }) => amount > 0),
+    right: Array.from(right, ([title, amount]) => ({ title, amount }))
+      .map(({ title, amount }) => ({
+        title,
+        amount: amount - (left.get(title) ?? 0),
+      }))
+      .filter(({ amount }) => amount > 0),
+  });
 }
