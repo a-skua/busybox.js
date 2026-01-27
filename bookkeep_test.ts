@@ -1,29 +1,39 @@
 import { err, ok, type ResultInstance } from "@askua/core/result";
 import { assertEquals } from "@std/assert";
-import { type Entry, Record, summarize } from "./bookkeep.ts";
+import {
+  type Amount,
+  type Entry,
+  Record,
+  summarize,
+  type Title,
+} from "./bookkeep.ts";
 
 Deno.test(Record.name, async (t) => {
   const tests: [
     Date,
-    [Entry, ...Entry[]],
-    [Entry, ...Entry[]],
-    ResultInstance<Record, string>,
+    {
+      debit: [Entry<Title, Amount>, ...Entry<Title, Amount>[]];
+      credit: [Entry<Title, Amount>, ...Entry<Title, Amount>[]];
+    },
+    ResultInstance<Record<Title, Amount>, string>,
   ][] = [
     [
       new Date("2025-01-01"),
-      [
-        { title: "A", amount: 5_000_000 },
-      ],
-      [
-        { title: "B", amount: 2_000_000 },
-        { title: "C", amount: 3_000_000 },
-      ],
-      ok({
-        date: new Date("2025-01-01"),
-        left: [
+      {
+        debit: [
           { title: "A", amount: 5_000_000 },
         ],
-        right: [
+        credit: [
+          { title: "B", amount: 2_000_000 },
+          { title: "C", amount: 3_000_000 },
+        ],
+      },
+      ok({
+        date: new Date("2025-01-01"),
+        debit: [
+          { title: "A", amount: 5_000_000 },
+        ],
+        credit: [
           { title: "B", amount: 2_000_000 },
           { title: "C", amount: 3_000_000 },
         ],
@@ -31,21 +41,23 @@ Deno.test(Record.name, async (t) => {
     ],
     [
       new Date("2025-01-01"),
-      [
-        { title: "A", amount: 5_000_000 },
-      ],
-      [
-        { title: "B", amount: 2_000_000 },
-      ],
+      {
+        debit: [
+          { title: "A", amount: 5_000_000 },
+        ],
+        credit: [
+          { title: "B", amount: 2_000_000 },
+        ],
+      },
       err(
-        "Record is unbalanced: left sum (5000000) does not equal right sum (2000000).",
+        "Record is unbalanced: debit sum (5000000) != credit sum (2000000)",
       ),
     ],
   ];
 
-  for (const [date, left, right, expected] of tests) {
+  for (const [date, record, expected] of tests) {
     await t.step(`${Record.name}(date, left, right)`, () => {
-      const actual = Record(date, left, right);
+      const actual = Record(date, record);
       assertEquals(actual, expected);
     });
   }
@@ -53,43 +65,46 @@ Deno.test(Record.name, async (t) => {
 
 Deno.test(summarize.name, async (t) => {
   const tests: [
-    Record[],
-    ResultInstance<{ left: Entry[]; right: Entry[] }, string[]>,
+    Record<Title, Amount>[],
+    ResultInstance<
+      { debit: Entry<Title, Amount>[]; credit: Entry<Title, Amount>[] },
+      string[]
+    >,
   ][] = [
     [
       [],
       ok({
-        left: [],
-        right: [],
+        debit: [],
+        credit: [],
       }),
     ],
     [
       [
         {
           date: new Date("2025-01-01"),
-          left: [
+          debit: [
             { title: "A", amount: 5_000_000 },
           ],
-          right: [
+          credit: [
             { title: "B", amount: 2_000_000 },
             { title: "C", amount: 3_000_000 },
           ],
         },
         {
           date: new Date("2025-02-01"),
-          left: [
+          debit: [
             { title: "C", amount: 1_000_000 },
           ],
-          right: [
+          credit: [
             { title: "B", amount: 1_000_000 },
           ],
         },
       ],
       ok({
-        left: [
+        debit: [
           { title: "A", amount: 5_000_000 },
         ],
-        right: [
+        credit: [
           { title: "B", amount: 3_000_000 },
           { title: "C", amount: 2_000_000 },
         ],
@@ -99,47 +114,47 @@ Deno.test(summarize.name, async (t) => {
       [
         {
           date: new Date("2025-01-01"),
-          left: [
+          debit: [
             { title: "A", amount: 5_000_000 },
           ],
-          right: [
+          credit: [
             { title: "B", amount: 2_000_000 },
             { title: "C", amount: 3_000_000 },
           ],
         },
         {
           date: new Date("2025-02-01"),
-          left: [
+          debit: [
             { title: "C", amount: 1_000_000 },
           ],
-          right: [
+          credit: [
             { title: "B", amount: 1_000_000 },
           ],
         },
         {
           date: new Date("2025-03-01"),
-          left: [
+          debit: [
             { title: "C", amount: 1_000_000 },
           ],
-          right: [
+          credit: [
             { title: "B", amount: 1_000_000 },
           ],
         },
         {
           date: new Date("2025-04-01"),
-          left: [
+          debit: [
             { title: "C", amount: 1_000_000 },
           ],
-          right: [
+          credit: [
             { title: "B", amount: 1_000_000 },
           ],
         },
       ],
       ok({
-        left: [
+        debit: [
           { title: "A", amount: 5_000_000 },
         ],
-        right: [
+        credit: [
           { title: "B", amount: 5_000_000 },
         ],
       }),
@@ -148,37 +163,37 @@ Deno.test(summarize.name, async (t) => {
       [
         {
           date: new Date("2025-01-01"),
-          left: [
+          debit: [
             { title: "A", amount: 5_000_000 },
           ],
-          right: [
+          credit: [
             { title: "B", amount: 2_000_000 },
             { title: "C", amount: 2_000_000 },
           ],
         },
         {
           date: new Date("2025-02-01"),
-          left: [
+          debit: [
             { title: "C", amount: 0 },
           ],
-          right: [
+          credit: [
             { title: "B", amount: 1_000_000 },
           ],
         },
         {
           date: new Date("2025-03-01"),
-          left: [
+          debit: [
             { title: "C", amount: 0 },
           ],
-          right: [
+          credit: [
             { title: "B", amount: 1_000_000 },
           ],
         },
       ],
       err([
-        "Record is unbalanced: left sum (5000000) does not equal right sum (4000000).",
-        "Record is unbalanced: left sum (0) does not equal right sum (1000000).",
-        "Record is unbalanced: left sum (0) does not equal right sum (1000000).",
+        "Record is unbalanced: debit sum (5000000) != credit sum (4000000)",
+        "Record is unbalanced: debit sum (0) != credit sum (1000000)",
+        "Record is unbalanced: debit sum (0) != credit sum (1000000)",
       ]),
     ],
   ];

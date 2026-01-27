@@ -6,13 +6,17 @@
  * const summary = summarize([
  *   Record(
  *     new Date("2026-01-01"),
- *     [{ title: "A", amount: 1000 }],
- *     [{ title: "B", amount: 1000 }],
+ *     {
+ *       debit: [{ title: "A", amount: 1000 }],
+ *       credit: [{ title: "B", amount: 1000 }],
+ *     },
  *   ).unwrap(),
  *   Record(
  *     new Date("2026-01-02"),
- *     [{ title: "C", amount: 200 }],
- *     [{ title: "B", amount: 200 }],
+ *     {
+ *       debit: [{ title: "C", amount: 200 }],
+ *       credit: [{ title: "B", amount: 200 }],
+ *     }
  *   ).unwrap(),
  * ]);
  *
@@ -26,67 +30,73 @@ export type Title = string | symbol;
 
 export type Amount = number;
 
-export interface Entry {
-  readonly title: Title;
-  readonly amount: Amount;
+export interface Entry<T extends Title, A extends Amount> {
+  readonly title: T;
+  readonly amount: A;
 }
 
-export interface Record {
+export interface Record<T extends Title = Title, A extends Amount = Amount> {
   readonly date: Date;
-  readonly left: NonEmptyArray<Entry>;
-  readonly right: NonEmptyArray<Entry>;
+  readonly debit: NonEmptyArray<Entry<T, A>>;
+  readonly credit: NonEmptyArray<Entry<T, A>>;
 }
-export function Record(
+export function Record<T extends Title = Title, A extends Amount = Amount>(
   date: Date,
-  left: NonEmptyArray<Entry>,
-  right: NonEmptyArray<Entry>,
+  { debit, credit }: {
+    debit: NonEmptyArray<Entry<T, A>>;
+    credit: NonEmptyArray<Entry<T, A>>;
+  },
 ): ResultInstance<Record, string> {
-  const record: Record = { date, left, right };
+  const record: Record = { date, debit, credit };
   return validateRecord(record).map(() => record);
 }
 
-function sumEntries(entries: readonly Entry[]): Amount {
+function sumEntries<T extends Title, A extends Amount>(
+  entries: readonly Entry<T, A>[],
+): Amount {
   return entries.reduce((sum, entry) => sum + entry.amount, 0);
 }
 
-function validateRecord(record: Record): ResultInstance<void, string> {
-  const leftSum = sumEntries(record.left);
-  const rightSum = sumEntries(record.right);
-  if (leftSum !== rightSum) {
+function validateRecord<T extends Title, A extends Amount>(
+  { debit, credit }: Record<T, A>,
+): ResultInstance<void, string> {
+  const debitSum = sumEntries(debit);
+  const creditSum = sumEntries(credit);
+  if (debitSum !== creditSum) {
     return err(
-      `Record is unbalanced: left sum (${leftSum}) does not equal right sum (${rightSum}).`,
+      `Record is unbalanced: debit sum (${debitSum}) != credit sum (${creditSum})`,
     );
   }
   return ok(void 0);
 }
 
-function summarizeRecords(
-  records: readonly Record[],
-): [Map<Title, Amount>, Map<Title, Amount>] {
-  const leftMap = new Map<Title, Amount>();
-  const rightMap = new Map<Title, Amount>();
+function summarizeRecords<T extends Title, A extends Amount>(
+  records: readonly Record<T, A>[],
+): { debit: Map<T, A>; credit: Map<T, A> } {
+  const debit = new Map<T, A>();
+  const credit = new Map<T, A>();
 
   for (const record of records) {
-    for (const entry of record.left) {
-      leftMap.set(
-        entry.title,
-        (leftMap.get(entry.title) ?? 0) + entry.amount,
+    for (const { title, amount } of record.debit) {
+      debit.set(
+        title,
+        ((debit.get(title) ?? 0) + amount) as A,
       );
     }
-    for (const entry of record.right) {
-      rightMap.set(
-        entry.title,
-        (rightMap.get(entry.title) ?? 0) + entry.amount,
+    for (const { title, amount } of record.credit) {
+      credit.set(
+        title,
+        ((credit.get(title) ?? 0) + amount) as A,
       );
     }
   }
 
-  return [leftMap, rightMap];
+  return { debit, credit };
 }
 
-export function summarize(
-  records: readonly Record[],
-): ResultInstance<{ left: Entry[]; right: Entry[] }, string[]> {
+export function summarize<T extends Title = Title, A extends Amount = Amount>(
+  records: readonly Record<T, A>[],
+): ResultInstance<{ debit: Entry<T, A>[]; credit: Entry<T, A>[] }, string[]> {
   const errors = records
     .map(validateRecord)
     .filter((r) => isErr(r))
@@ -95,19 +105,19 @@ export function summarize(
     return err(errors);
   }
 
-  const [left, right] = summarizeRecords(records);
+  const { debit, credit } = summarizeRecords<T, A>(records);
 
   return ok({
-    left: Array.from(left, ([title, amount]) => ({ title, amount }))
+    debit: Array.from(debit, ([title, amount]) => ({ title, amount }))
       .map(({ title, amount }) => ({
         title,
-        amount: amount - (right.get(title) ?? 0),
+        amount: (amount - (credit.get(title) ?? 0)) as A,
       }))
       .filter(({ amount }) => amount > 0),
-    right: Array.from(right, ([title, amount]) => ({ title, amount }))
+    credit: Array.from(credit, ([title, amount]) => ({ title, amount }))
       .map(({ title, amount }) => ({
         title,
-        amount: amount - (left.get(title) ?? 0),
+        amount: (amount - (debit.get(title) ?? 0)) as A,
       }))
       .filter(({ amount }) => amount > 0),
   });
