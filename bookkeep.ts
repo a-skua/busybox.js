@@ -35,19 +35,19 @@ export interface Entry<T extends Title, A extends Amount> {
   readonly amount: A;
 }
 
-export interface Record<T extends Title = Title, A extends Amount = Amount> {
+export interface Record<T extends Title, A extends Amount> {
   readonly date: Date;
   readonly debit: NonEmptyArray<Entry<T, A>>;
   readonly credit: NonEmptyArray<Entry<T, A>>;
 }
-export function Record<T extends Title = Title, A extends Amount = Amount>(
+export function Record<T extends Title, A extends Amount>(
   date: Date,
   { debit, credit }: {
     debit: NonEmptyArray<Entry<T, A>>;
     credit: NonEmptyArray<Entry<T, A>>;
   },
-): ResultInstance<Record, string> {
-  const record: Record = { date, debit, credit };
+): ResultInstance<Record<T, A>, string> {
+  const record: Record<T, A> = { date, debit, credit };
   return validateRecord(record).map(() => record);
 }
 
@@ -94,7 +94,7 @@ function summarizeRecords<T extends Title, A extends Amount>(
   return { debit, credit };
 }
 
-export function summarize<T extends Title = Title, A extends Amount = Amount>(
+export function summarize<T extends Title, A extends Amount>(
   records: readonly Record<T, A>[],
 ): ResultInstance<{ debit: Entry<T, A>[]; credit: Entry<T, A>[] }, string[]> {
   const errors = records
