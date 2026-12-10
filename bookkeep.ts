@@ -1,4 +1,6 @@
 /**
+ * @module
+ *
  * @example
  * ```ts
  * import { summarize, Record } from "@askua/busybox/bookkeep";
@@ -40,6 +42,52 @@ export interface Record<T extends Title, A extends Amount> {
   readonly debit: NonEmptyArray<Entry<T, A>>;
   readonly credit: NonEmptyArray<Entry<T, A>>;
 }
+
+/**
+ * Creates a {@link Record}. The debit sum must equal the credit sum.
+ *
+ * @example Balanced
+ * ```ts
+ * import { Record } from "@askua/busybox/bookkeep";
+ * import { ok } from "@askua/core/result";
+ * import { assertEquals } from "@std/assert";
+ *
+ * const date = new Date("2025-01-01");
+ *
+ * assertEquals(
+ *   Record<string, number>(date, {
+ *     debit: [{ title: "A", amount: 5_000_000 }],
+ *     credit: [
+ *       { title: "B", amount: 2_000_000 },
+ *       { title: "C", amount: 3_000_000 },
+ *     ],
+ *   }),
+ *   ok({
+ *     date,
+ *     debit: [{ title: "A", amount: 5_000_000 }],
+ *     credit: [
+ *       { title: "B", amount: 2_000_000 },
+ *       { title: "C", amount: 3_000_000 },
+ *     ],
+ *   }),
+ * );
+ * ```
+ *
+ * @example Unbalanced
+ * ```ts
+ * import { Record } from "@askua/busybox/bookkeep";
+ * import { err } from "@askua/core/result";
+ * import { assertEquals } from "@std/assert";
+ *
+ * assertEquals(
+ *   Record<string, number>(new Date("2025-01-01"), {
+ *     debit: [{ title: "A", amount: 5_000_000 }],
+ *     credit: [{ title: "B", amount: 2_000_000 }],
+ *   }),
+ *   err("Record is unbalanced: debit sum (5000000) != credit sum (2000000)"),
+ * );
+ * ```
+ */
 export function Record<T extends Title, A extends Amount>(
   date: Date,
   { debit, credit }: {
@@ -94,6 +142,125 @@ function summarizeRecords<T extends Title, A extends Amount>(
   return { debit, credit };
 }
 
+/**
+ * Sums up the records by title and offsets debit against credit. Titles whose
+ * balance is zero are omitted.
+ *
+ * @example No records
+ * ```ts
+ * import { summarize } from "@askua/busybox/bookkeep";
+ * import { ok } from "@askua/core/result";
+ * import { assertEquals } from "@std/assert";
+ *
+ * assertEquals(summarize([]), ok({ debit: [], credit: [] }));
+ * ```
+ *
+ * @example Offset debit against credit
+ * ```ts
+ * import { summarize } from "@askua/busybox/bookkeep";
+ * import { ok } from "@askua/core/result";
+ * import { assertEquals } from "@std/assert";
+ *
+ * assertEquals(
+ *   summarize<string, number>([
+ *     {
+ *       date: new Date("2025-01-01"),
+ *       debit: [{ title: "A", amount: 5_000_000 }],
+ *       credit: [
+ *         { title: "B", amount: 2_000_000 },
+ *         { title: "C", amount: 3_000_000 },
+ *       ],
+ *     },
+ *     {
+ *       date: new Date("2025-02-01"),
+ *       debit: [{ title: "C", amount: 1_000_000 }],
+ *       credit: [{ title: "B", amount: 1_000_000 }],
+ *     },
+ *   ]),
+ *   ok({
+ *     debit: [{ title: "A", amount: 5_000_000 }],
+ *     credit: [
+ *       { title: "B", amount: 3_000_000 },
+ *       { title: "C", amount: 2_000_000 },
+ *     ],
+ *   }),
+ * );
+ * ```
+ *
+ * @example Omit titles whose balance is zero
+ * ```ts
+ * import { summarize } from "@askua/busybox/bookkeep";
+ * import { ok } from "@askua/core/result";
+ * import { assertEquals } from "@std/assert";
+ *
+ * assertEquals(
+ *   summarize<string, number>([
+ *     {
+ *       date: new Date("2025-01-01"),
+ *       debit: [{ title: "A", amount: 5_000_000 }],
+ *       credit: [
+ *         { title: "B", amount: 2_000_000 },
+ *         { title: "C", amount: 3_000_000 },
+ *       ],
+ *     },
+ *     {
+ *       date: new Date("2025-02-01"),
+ *       debit: [{ title: "C", amount: 1_000_000 }],
+ *       credit: [{ title: "B", amount: 1_000_000 }],
+ *     },
+ *     {
+ *       date: new Date("2025-03-01"),
+ *       debit: [{ title: "C", amount: 1_000_000 }],
+ *       credit: [{ title: "B", amount: 1_000_000 }],
+ *     },
+ *     {
+ *       date: new Date("2025-04-01"),
+ *       debit: [{ title: "C", amount: 1_000_000 }],
+ *       credit: [{ title: "B", amount: 1_000_000 }],
+ *     },
+ *   ]),
+ *   ok({
+ *     debit: [{ title: "A", amount: 5_000_000 }],
+ *     credit: [{ title: "B", amount: 5_000_000 }],
+ *   }),
+ * );
+ * ```
+ *
+ * @example Report every unbalanced record
+ * ```ts
+ * import { summarize } from "@askua/busybox/bookkeep";
+ * import { err } from "@askua/core/result";
+ * import { assertEquals } from "@std/assert";
+ *
+ * assertEquals(
+ *   summarize<string, number>([
+ *     {
+ *       date: new Date("2025-01-01"),
+ *       debit: [{ title: "A", amount: 5_000_000 }],
+ *       credit: [
+ *         { title: "B", amount: 2_000_000 },
+ *         { title: "C", amount: 2_000_000 },
+ *       ],
+ *     },
+ *     {
+ *       date: new Date("2025-02-01"),
+ *       debit: [{ title: "C", amount: 0 }],
+ *       credit: [{ title: "B", amount: 1_000_000 }],
+ *     },
+ *     {
+ *       date: new Date("2025-03-01"),
+ *       debit: [{ title: "C", amount: 0 }],
+ *       credit: [{ title: "B", amount: 1_000_000 }],
+ *     },
+ *   ]),
+ *   err([
+ *     "Record is unbalanced: debit sum (5000000) != credit sum (4000000)",
+ *     "Record is unbalanced: debit sum (0) != credit sum (1000000)",
+ *     "Record is unbalanced: debit sum (0) != credit sum (1000000)",
+ *   ]),
+ * );
+ * ```
+ */
 export function summarize<T extends Title, A extends Amount>(
   records: readonly Record<T, A>[],
 ): ResultInstance<{ debit: Entry<T, A>[]; credit: Entry<T, A>[] }, string[]> {
